@@ -1,7 +1,7 @@
 "use client";
 
-import { WalletPanel } from "~/components/wallet/WalletPanel";
+import { PayoutAccountPanel } from "~/components/wallet/PayoutAccountPanel";
 
 export default function RiderWalletPage() {
-  return <WalletPanel />;
+  return <PayoutAccountPanel />;
 }

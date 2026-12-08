@@ -6,10 +6,10 @@
 // import { STAGGER_CONTAINER_VARIANT, SLIDE_UP_VARIANT } from "~/types/constants";
 // import type { PaymentHistoryRecord, PaymentStatus } from "~/types/index";
 
-import { WalletPanel } from "~/components/wallet/WalletPanel";
+import { PayoutAccountPanel } from "~/components/wallet/PayoutAccountPanel";
 
 export default function PaymentHistoryPage() {
-  return <WalletPanel />;
+  return <PayoutAccountPanel />;
 
   /* === Original content (preserved, not deleted)
   // Mock data - replace with actual data fetching

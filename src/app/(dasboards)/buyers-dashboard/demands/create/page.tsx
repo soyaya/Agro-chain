@@ -129,20 +129,10 @@ export default function CreateDemandPage() {
       });
 
       const demandId = created.data.demand.id;
-      toast.success("Demand created. Paying escrow...");
-
-      try {
-        await buyerService.payDemandWithWallet(demandId);
-        toast.success("Payment successful. Your demand is now live.");
-      } catch {
-        // The real reason (insufficient balance, a payment already in
-        // flight, a provider hiccup) is shown properly via PaymentStatusBadge
-        // on the demand list/detail page — this toast just needs to explain
-        // there's a next step, not repeat a raw backend error string.
-        toast.error("Demand created — payment didn't go through. You can pay from My Demands.");
-      }
-
-      router.push("/buyers-dashboard/demands");
+      // No wallet to attempt-pay from anymore — the buyer transfers directly
+      // into the company account shown on the demand's own detail page.
+      toast.success("Demand created — complete payment from the demand page.");
+      router.push(`/buyers-dashboard/demands/${demandId}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to submit demand");
     } finally {

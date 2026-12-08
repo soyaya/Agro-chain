@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
@@ -9,10 +9,6 @@ import { useCart } from "~/components/marketplace/useCart";
 import { isSeedlingFishType } from "~/types/constants";
 import { apiFetch } from "~/lib/api";
 import { buyerService } from "~/lib/services/buyer.service";
-import { walletService } from "~/lib/services/wallet.service";
-import { BvnVerifyModal } from "~/components/marketplace/BvnVerifyModal";
-
-type WalletGateState = "checking" | "needs-verification" | "ready";
 
 // How long to auto-poll for the inbound transfer before falling back to a
 // manual "Check again" button — the Pulse webhook is usually near-instant,
@@ -27,10 +23,14 @@ interface PendingPayment {
   transferFee: number;
 }
 
+// Every buyer pays into this one company account directly — no per-buyer
+// wallet/BVN step. Returned fresh on every checkout response so it's never
+// hardcoded client-side.
 interface TransferTarget {
   accountNumber: string;
   accountName: string | null;
   bankName: string | null;
+  reference: string;
 }
 
 export default function CheckoutPage() {
@@ -39,7 +39,6 @@ export default function CheckoutPage() {
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [addressError, setAddressError] = useState<string | null>(null);
-  const [walletGate, setWalletGate] = useState<WalletGateState>("checking");
   const [pendingPayment, setPendingPayment] = useState<PendingPayment | null>(null);
   const [transferTarget, setTransferTarget] = useState<TransferTarget | null>(null);
   const [polling, setPolling] = useState(false);
@@ -90,63 +89,11 @@ export default function CheckoutPage() {
   const deliveryFeeUnconfirmed = deliveryType === "delivery" && (deliveryFeeError || realDeliveryFee === null);
   const totalAmount = cart.subtotal + deliveryFee;
 
-  const checkWallet = useCallback(() => {
-    let cancelled = false;
-    walletService
-      .getWallet()
-      .then((res) => {
-        if (cancelled) return;
-        setWalletGate("ready");
-        setTransferTarget({
-          accountNumber: res.data.accountNumber ?? "",
-          accountName: res.data.accountName,
-          bankName: res.data.bankName,
-        });
-      })
-      .catch(() => {
-        if (!cancelled) setWalletGate("needs-verification");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => checkWallet(), [checkWallet]);
-
-  const handleBvnVerified = () => {
-    setShowBvnModal(false);
-    setWalletGate("checking");
-    checkWallet();
-  };
-
-  const [showBvnModal, setShowBvnModal] = useState(false);
-  // Open the moment the gate resolves to "needs-verification" — no extra
-  // click needed to find out what to do next.
-  useEffect(() => {
-    if (walletGate === "needs-verification") setShowBvnModal(true);
-  }, [walletGate]);
-
-  const completePayment = useCallback(
-    async (orderId: string) => {
-      try {
-        const paymentResponse = await buyerService.payOrderWithWallet(orderId);
-        toast.success(
-          paymentResponse.data.status === "completed"
-            ? "Payment successful!"
-            : "Payment is processing — you'll be notified once it's confirmed.",
-        );
-      } catch (paymentError) {
-        const message =
-          paymentError instanceof Error ? paymentError.message : "Failed to confirm payment";
-        toast.error(`${message}. You can retry payment from your order.`);
-      }
-      router.push(`/buyers-dashboard/orders/${orderId}`);
-    },
-    [router],
-  );
-
-  // Poll the buyer's wallet balance while a transfer is pending, and complete
-  // the order the moment enough has landed — no manual "I've paid" click.
+  // Poll the order's own payment status while a transfer is pending, and
+  // move on the moment the webhook has confirmed it — no manual "I've paid"
+  // click, and no wallet balance to check (there isn't one for a buyer
+  // anymore; the webhook matches the inbound transfer to this order
+  // directly — see pulseWebhook.controller.ts).
   useEffect(() => {
     if (!pendingPayment || !polling) return;
     pollStartedAt.current ??= Date.now();
@@ -154,11 +101,12 @@ export default function CheckoutPage() {
     let cancelled = false;
     const tick = async () => {
       try {
-        const res = await walletService.getWallet();
+        const res = await buyerService.getOrder(pendingPayment.orderId);
         if (cancelled) return;
-        if (res.data.balance >= pendingPayment.grandTotal) {
+        if (res.data.order.paymentStatus === "paid") {
           setPolling(false);
-          await completePayment(pendingPayment.orderId);
+          toast.success("Payment confirmed!");
+          router.push(`/buyers-dashboard/orders/${pendingPayment.orderId}`);
           return;
         }
       } catch {
@@ -177,7 +125,7 @@ export default function CheckoutPage() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [pendingPayment, polling, completePayment]);
+  }, [pendingPayment, polling, router]);
 
   const handleCheckAgain = () => {
     setPollTimedOut(false);
@@ -208,9 +156,15 @@ export default function CheckoutPage() {
     try {
       const checkoutResponse = await apiFetch<{
         data: {
-          order: { id: string; grand_total: number };
+          order: { id: string; order_number: string; grand_total: number };
           transferFee: number;
           amountToTransfer: number;
+          paymentAccount: {
+            accountNumber: string;
+            accountName: string | null;
+            bankName: string | null;
+            reference: string;
+          };
         };
       }>("/marketplace/checkout", {
         method: "POST",
@@ -229,24 +183,10 @@ export default function CheckoutPage() {
         }),
       });
 
-      const { order, transferFee, amountToTransfer } = checkoutResponse.data;
+      const { order, transferFee, amountToTransfer, paymentAccount } = checkoutResponse.data;
       cart.clearCart();
 
-      // Try paying from whatever balance the buyer already has first — if
-      // that succeeds there's no transfer to wait on at all.
-      try {
-        const paymentResponse = await buyerService.payOrderWithWallet(order.id);
-        toast.success(
-          paymentResponse.data.status === "completed"
-            ? "Payment successful!"
-            : "Payment is processing — you'll be notified once it's confirmed.",
-        );
-        router.push(`/buyers-dashboard/orders/${order.id}`);
-        return;
-      } catch {
-        // Not enough balance yet — fall through to the transfer-and-wait flow.
-      }
-
+      setTransferTarget(paymentAccount);
       setPendingPayment({
         orderId: order.id,
         grandTotal: Number(order.grand_total),
@@ -307,15 +247,24 @@ export default function CheckoutPage() {
               </p>
             </div>
 
+            {transferTarget?.reference && (
+              <div className="mt-4 rounded-2xl border border-(--border-gray) p-4">
+                <p className="text-xs text-(--text-colour)">Reference (include this in the transfer narration)</p>
+                <p className="font-ubuntu text-lg font-bold text-(--heading-colour)">
+                  {transferTarget.reference}
+                </p>
+              </div>
+            )}
+
             <div className="mt-4 rounded-2xl bg-green-50 p-4">
               <p className="text-xs text-(--text-colour)">Amount to transfer</p>
               <p className="font-ubuntu text-2xl font-bold text-(--theme-green-dark)">
                 ₦{pendingPayment.amountToTransfer.toLocaleString()}
               </p>
               <p className="mt-1 text-xs text-(--text-colour)">
-                Includes a ₦{pendingPayment.transferFee.toLocaleString()} transfer fee — send this
-                exact amount, not just the order total, so the full ₦
-                {pendingPayment.grandTotal.toLocaleString()} lands in your wallet.
+                Includes a ₦{pendingPayment.transferFee.toLocaleString()} transfer fee your bank may
+                deduct — send this exact amount, not just the order total, so the full ₦
+                {pendingPayment.grandTotal.toLocaleString()} is confirmed.
               </p>
             </div>
 
@@ -371,32 +320,6 @@ export default function CheckoutPage() {
               <p className="mt-1 text-sm text-(--text-colour)">
                 Review your cart and confirm delivery options.
               </p>
-
-              {walletGate === "needs-verification" && (
-                <div className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-4">
-                  <p className="text-sm font-semibold text-(--heading-colour)">
-                    Verify your BVN to pay by transfer
-                  </p>
-                  <p className="mt-1 text-xs text-(--text-colour)">
-                    You&apos;ll need a verified wallet before you can pay — it only takes a
-                    minute, and you&apos;ll come right back here.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setShowBvnModal(true)}
-                    className="mt-3 h-10 rounded-full bg-(--theme-green-dark) px-4 text-xs font-semibold text-white"
-                  >
-                    Verify now
-                  </button>
-                </div>
-              )}
-
-              {showBvnModal && (
-                <BvnVerifyModal
-                  onVerified={handleBvnVerified}
-                  onClose={() => setShowBvnModal(false)}
-                />
-              )}
 
               <div className="mt-6 flex flex-col gap-4">
                 {cart.items.length === 0 ? (
@@ -538,16 +461,10 @@ export default function CheckoutPage() {
               </div>
               <button
                 onClick={handlePlaceOrder}
-                disabled={submitting || walletGate !== "ready"}
+                disabled={submitting}
                 className="mt-6 flex h-12 w-full items-center justify-center rounded-full bg-(--theme-green-dark) text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {submitting
-                  ? "Submitting..."
-                  : walletGate === "checking"
-                    ? "Checking wallet..."
-                    : walletGate === "needs-verification"
-                      ? "Verify BVN to continue"
-                      : "Place Order"}
+                {submitting ? "Submitting..." : "Place Order"}
               </button>
             </div>
           </div>

@@ -28,6 +28,12 @@ export default function DemandDetailPage() {
   const demandId = Array.isArray(params.id) ? params.id[0] : params.id;
 
   const [demand, setDemand] = useState<BackendDemand | null>(null);
+  const [paymentAccount, setPaymentAccount] = useState<{
+    accountNumber: string;
+    accountName: string | null;
+    bankName: string | null;
+    reference: string;
+  } | null>(null);
   const [tracking, setTracking] = useState<BuyerOrderTrackingEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -44,6 +50,7 @@ export default function DemandDetailPage() {
         buyerService.getDemandTracking(demandId),
       ]);
       setDemand(demandRes.data.demand);
+      setPaymentAccount(demandRes.data.paymentAccount);
       setTracking(trackingRes.data.tracking ?? []);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Failed to load demand");
@@ -332,16 +339,42 @@ export default function DemandDetailPage() {
                   walletPaymentStatus={demand.walletPaymentStatus}
                 />
               </div>
+              {demand.paymentStatus !== "paid" && paymentAccount && (
+                <div className="rounded-2xl border border-(--border-gray) p-4">
+                  <p className="text-xs text-(--text-colour)">Transfer to</p>
+                  <p className="font-ubuntu text-xl font-bold text-(--heading-colour)">
+                    {paymentAccount.accountNumber}
+                  </p>
+                  <p className="text-sm text-(--text-colour)">
+                    {paymentAccount.accountName} {paymentAccount.bankName ? `• ${paymentAccount.bankName}` : ""}
+                  </p>
+                  <p className="mt-2 text-xs text-(--text-colour)">
+                    Reference (include this in the transfer narration)
+                  </p>
+                  <p className="font-ubuntu text-base font-bold text-(--heading-colour)">
+                    {paymentAccount.reference}
+                  </p>
+                  <p className="mt-2 text-xs text-(--text-colour)">
+                    Transfer ₦{demand.grandTotal.toLocaleString()} — your demand goes live automatically once it's confirmed.
+                  </p>
+                  <button
+                    onClick={load}
+                    className="mt-3 flex h-10 w-full items-center justify-center rounded-full border border-(--border-gray) text-xs font-semibold text-(--text-colour) transition hover:bg-(--gray-bg)"
+                  >
+                    I&apos;ve paid — check status
+                  </button>
+                </div>
+              )}
               {demand.status === "pending" &&
                 getPayButtonState(demand.paymentStatus, demand.walletPaymentStatus).show && (
                   <button
                     onClick={handlePay}
                     disabled={paying}
-                    className="flex h-12 w-full items-center justify-center rounded-full bg-(--theme-green-dark) text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
+                    className="flex h-10 w-full items-center justify-center rounded-full border border-(--border-gray) text-xs font-medium text-(--text-colour) transition hover:bg-(--gray-bg) disabled:opacity-50"
                   >
                     {paying
                       ? "Paying..."
-                      : `${getPayButtonState(demand.paymentStatus, demand.walletPaymentStatus).label} ₦${demand.grandTotal.toLocaleString()}`}
+                      : `Or pay ₦${demand.grandTotal.toLocaleString()} from wallet balance`}
                   </button>
                 )}
             </div>

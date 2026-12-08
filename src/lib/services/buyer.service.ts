@@ -17,6 +17,7 @@ export type DemandFishVariant = DemandBracketVariant | "seedlings";
 
 export interface BackendDemand {
   id: string;
+  demandNumber?: string;
   fishType: string;
   weightKg?: number;
   weightBracket?: DemandWeightBracket;
@@ -232,7 +233,13 @@ export const buyerService = {
 
   /** Create a new demand. */
   createDemand(data: CreateDemandPayload) {
-    return apiFetch<{ status: string; data: { demand: BackendDemand } }>("/buyers/demands", {
+    return apiFetch<{
+      status: string;
+      data: {
+        demand: BackendDemand;
+        paymentAccount: { accountNumber: string; accountName: string | null; bankName: string | null; reference: string };
+      };
+    }>("/buyers/demands", {
       method: "POST",
       body: JSON.stringify(data),
     });
@@ -248,7 +255,13 @@ export const buyerService = {
 
   /** Get a single demand's details. */
   getDemand(demandId: string) {
-    return apiFetch<{ status: string; data: { demand: BackendDemand } }>(`/buyers/demands/${demandId}`);
+    return apiFetch<{
+      status: string;
+      data: {
+        demand: BackendDemand;
+        paymentAccount: { accountNumber: string; accountName: string | null; bankName: string | null; reference: string } | null;
+      };
+    }>(`/buyers/demands/${demandId}`);
   },
 
   /** Cancel a pending demand. */
