@@ -172,9 +172,13 @@ export const buyerService = {
 
   /** Get a single order's details. */
   getOrder(orderId: string) {
-    return apiFetch<{ status: string; data: { order: BuyerOrderDetail } }>(
-      `/buyers/orders/${orderId}`,
-    );
+    return apiFetch<{
+      status: string;
+      data: {
+        order: BuyerOrderDetail;
+        paymentAccount: { accountNumber: string; accountName: string | null; bankName: string | null; reference: string } | null;
+      };
+    }>(`/buyers/orders/${orderId}`);
   },
 
   /** Get tracking info for an order. */

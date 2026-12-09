@@ -9,7 +9,7 @@ import { buyerService, type BackendDemand, type BuyerOrderTrackingEvent } from "
 import { FADE_IN_VARIANT, STAGGER_CONTAINER_VARIANT, isWeighedFishVariant, WEIGHT_VARIANCE_NOTICE } from "~/types/constants";
 import { LoadingState } from "~/components/ui/LoadingState";
 import { EmptyState } from "~/components/ui/EmptyState";
-import { PaymentStatusBadge, getPayButtonState } from "~/components/ui/PaymentStatusBadge";
+import { PaymentStatusBadge } from "~/components/ui/PaymentStatusBadge";
 import { formatStatus, statusColorClass } from "~/types/constants";
 
 const FULFILLMENT_STAGE_LABELS: Record<string, string> = {
@@ -37,7 +37,6 @@ export default function DemandDetailPage() {
   const [tracking, setTracking] = useState<BuyerOrderTrackingEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [paying, setPaying] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
   const load = async () => {
@@ -63,20 +62,6 @@ export default function DemandDetailPage() {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demandId]);
-
-  const handlePay = async () => {
-    if (!demandId) return;
-    setPaying(true);
-    try {
-      await buyerService.payDemandWithWallet(demandId);
-      toast.success("Payment successful. Your demand is now live.");
-      await load();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Payment failed");
-    } finally {
-      setPaying(false);
-    }
-  };
 
   const handleConfirmReceipt = async () => {
     if (!demandId) return;
@@ -365,18 +350,6 @@ export default function DemandDetailPage() {
                   </button>
                 </div>
               )}
-              {demand.status === "pending" &&
-                getPayButtonState(demand.paymentStatus, demand.walletPaymentStatus).show && (
-                  <button
-                    onClick={handlePay}
-                    disabled={paying}
-                    className="flex h-10 w-full items-center justify-center rounded-full border border-(--border-gray) text-xs font-medium text-(--text-colour) transition hover:bg-(--gray-bg) disabled:opacity-50"
-                  >
-                    {paying
-                      ? "Paying..."
-                      : `Or pay ₦${demand.grandTotal.toLocaleString()} from wallet balance`}
-                  </button>
-                )}
             </div>
           </motion.div>
 

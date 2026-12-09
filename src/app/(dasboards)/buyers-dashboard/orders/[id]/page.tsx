@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { FADE_IN_VARIANT, STAGGER_CONTAINER_VARIANT, formatStatus, isWeighedFishVariant, WEIGHT_VARIANCE_NOTICE } from "~/types/constants";
 import { LoadingState } from "~/components/ui/LoadingState";
 import { EmptyState } from "~/components/ui/EmptyState";
-import { PaymentStatusBadge, getPayButtonState } from "~/components/ui/PaymentStatusBadge";
+import { PaymentStatusBadge } from "~/components/ui/PaymentStatusBadge";
 import { buyerService, type BuyerOrderDetail, type BuyerOrderTrackingEvent } from "~/lib/services/buyer.service";
 
 const FULFILLMENT_STAGE_LABELS: Record<string, string> = {
@@ -33,9 +33,14 @@ export default function OrderDetailsPage() {
   const [tracking, setTracking] = useState<BuyerOrderTrackingEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [paymentAccount, setPaymentAccount] = useState<{
+    accountNumber: string;
+    accountName: string | null;
+    bankName: string | null;
+    reference: string;
+  } | null>(null);
   const [selectedPayoutWindow, setSelectedPayoutWindow] = useState("24 hours");
   const [confirming, setConfirming] = useState(false);
-  const [payingNow, setPayingNow] = useState(false);
 
   const load = async () => {
     if (!orderId) return;
@@ -47,6 +52,7 @@ export default function OrderDetailsPage() {
         buyerService.getOrderTracking(orderId),
       ]);
       setOrder(orderRes.data.order);
+      setPaymentAccount(orderRes.data.paymentAccount);
       setTracking(trackingRes.data.tracking ?? []);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Failed to load order");
@@ -59,24 +65,6 @@ export default function OrderDetailsPage() {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderId]);
-
-  const handlePayNow = async () => {
-    if (!order || !orderId) return;
-    setPayingNow(true);
-    try {
-      const response = await buyerService.payOrderWithWallet(orderId);
-      toast.success(
-        response.data.status === "completed"
-          ? "Payment successful!"
-          : "Payment is processing — you'll be notified once it's confirmed.",
-      );
-      await load();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to pay with wallet");
-    } finally {
-      setPayingNow(false);
-    }
-  };
 
   const handlePrintInvoice = () => {
     if (!order) return;
@@ -485,18 +473,25 @@ export default function OrderDetailsPage() {
                   walletPaymentStatus={order.walletPaymentStatus}
                 />
               </div>
-              {getPayButtonState(order.paymentStatus, order.walletPaymentStatus).show && (
-                <button
-                  onClick={handlePayNow}
-                  disabled={payingNow}
-                  className="flex h-12 w-full items-center justify-center rounded-full bg-(--theme-green-dark) text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {payingNow
-                    ? "Processing..."
-                    : getPayButtonState(order.paymentStatus, order.walletPaymentStatus).label === "Retry Payment"
-                      ? "Retry Payment"
-                      : "Pay Now"}
-                </button>
+              {order.paymentStatus !== "paid" && paymentAccount && (
+                <div className="rounded-2xl border border-gray-200 p-4">
+                  <p className="text-xs text-gray-500">Transfer to</p>
+                  <p className="font-ubuntu text-xl font-bold text-gray-900">{paymentAccount.accountNumber}</p>
+                  <p className="text-sm text-gray-600">
+                    {paymentAccount.accountName} {paymentAccount.bankName ? `• ${paymentAccount.bankName}` : ""}
+                  </p>
+                  <p className="mt-2 text-xs text-gray-500">Reference (include this in the transfer narration)</p>
+                  <p className="font-ubuntu text-base font-bold text-gray-900">{paymentAccount.reference}</p>
+                  <p className="mt-2 text-xs text-gray-500">
+                    Transfer ₦{order.grandTotal.toLocaleString()} — your order is confirmed automatically once it's received.
+                  </p>
+                  <button
+                    onClick={load}
+                    className="mt-3 flex h-10 w-full items-center justify-center rounded-full border border-gray-200 text-xs font-semibold text-gray-700 transition hover:bg-gray-50"
+                  >
+                    I&apos;ve paid — check status
+                  </button>
+                </div>
               )}
             </div>
           </motion.div>
