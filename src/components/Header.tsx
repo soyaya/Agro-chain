@@ -31,13 +31,13 @@ export default function Header() {
           {/* Stopgap for support until a chatbot is built — direct WhatsApp
            * contact so people aren't left with no way to reach anyone. */}
           <a
-            href="https://wa.me/2347012288798?text=Hello%2C%20I%20need%20help%20with%20AgroChain"
+            href="https://wa.me/2349079916985?text=Hello%2C%20I%20need%20help%20with%20AgroChain"
             target="_blank"
             rel="noopener noreferrer"
             className="hidden items-center gap-1.5 rounded-full border border-(--border-gray) px-3 py-1.5 text-sm font-semibold text-(--text-colour) transition hover:bg-black/5 sm:flex"
           >
             <MessageCircle size={16} className="text-(--theme-green-dark)" />
-            +234 701 228 8798
+            +234 907 991 6985
           </a>
 
           <Link

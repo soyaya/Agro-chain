@@ -36,7 +36,7 @@ export default function SupportPage() {
       description: "Chat with our support team in real-time",
       action: "Start Chat",
       color: "green",
-      href: "https://wa.me/2347012288798",
+      href: "https://wa.me/2349079916985",
     },
     {
       icon: Mail,
@@ -50,9 +50,9 @@ export default function SupportPage() {
       icon: Phone,
       title: "Phone Support",
       description: "Call us Monday to Friday, 9am - 5pm WAT",
-      action: "+234 701 228 8798",
+      action: "+234 907 991 6985",
       color: "purple",
-      href: "tel:+2347012288798",
+      href: "tel:+2349079916985",
     },
   ];
 

@@ -37,11 +37,11 @@ export const socialLinks: NavLink[] = [
     icon: Instagram, color: "hover:text-[#E4405F]"
   }, // Instagram Pink
   // {
-  //   label: "WhatsApp", href: "https://wa.me/2347012288798",
+  //   label: "WhatsApp", href: "https://wa.me/2349079916985",
   //   icon: Instagram, color: "hover:text-[#25D366]"
   // }, // Whatsapp Green
   {
-    label: "WhatsApp", href: "https://wa.me/2347012288798?text=Hello%20from%20your%20website!",
+    label: "WhatsApp", href: "https://wa.me/2349079916985?text=Hello%20from%20your%20website!",
     icon: MessageCircleCodeIcon, color: "hover:text-[#25D366]"
   }, // Whatsapp Green
   {

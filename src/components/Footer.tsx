@@ -126,13 +126,13 @@ export default function Footer() {
             <ul className="flex flex-col gap-2">
               <li>
                 <a
-                  href="tel:+2347012288798"
+                  href="tel:+2349079916985"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-2 text-(--text-colour) transition-all duration-300 ease-in-out hover:text-(--heading-colour) focus:text-(--heading-colour) lg:text-lg"
                 >
                   <PhoneIcon className="h-4 w-4" />
-                  +234(0)70 1228 8798
+                  +234(0)90 7991 6985
                 </a>
               </li>
 
