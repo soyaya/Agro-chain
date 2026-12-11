@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ShoppingCart, User as UserIcon, LogOut } from "lucide-react";
+import { ShoppingCart, User as UserIcon, LogOut, MessageCircle } from "lucide-react";
 import AppLogo from "./AppLogo";
 import { useAuth } from "~/lib/auth-context";
 import { useCart } from "~/components/marketplace/useCart";
@@ -28,6 +28,18 @@ export default function Header() {
         </Link>
 
         <nav className="flex items-center gap-4">
+          {/* Stopgap for support until a chatbot is built — direct WhatsApp
+           * contact so people aren't left with no way to reach anyone. */}
+          <a
+            href="https://wa.me/2347012288798?text=Hello%2C%20I%20need%20help%20with%20AgroChain"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden items-center gap-1.5 rounded-full border border-(--border-gray) px-3 py-1.5 text-sm font-semibold text-(--text-colour) transition hover:bg-black/5 sm:flex"
+          >
+            <MessageCircle size={16} className="text-(--theme-green-dark)" />
+            +234 701 228 8798
+          </a>
+
           <Link
             href="/marketplace"
             className="font-inter text-sm font-semibold text-(--text-colour) transition hover:text-(--theme-green-dark)"
