@@ -41,6 +41,7 @@ export default function OrderDetailsPage() {
   } | null>(null);
   const [selectedPayoutWindow, setSelectedPayoutWindow] = useState("24 hours");
   const [confirming, setConfirming] = useState(false);
+  const [checkingPayment, setCheckingPayment] = useState(false);
 
   const load = async () => {
     if (!orderId) return;
@@ -65,6 +66,24 @@ export default function OrderDetailsPage() {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderId]);
+
+  const handleCheckPayment = async () => {
+    if (!orderId) return;
+    setCheckingPayment(true);
+    try {
+      const res = await buyerService.checkOrderPayment(orderId);
+      if (res.data.paymentStatus === "paid") {
+        toast.success("Payment confirmed!");
+      } else {
+        toast.info("Still waiting for the transfer to arrive — try again in a moment.");
+      }
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't check payment status");
+    } finally {
+      setCheckingPayment(false);
+    }
+  };
 
   const handlePrintInvoice = () => {
     if (!order) return;
@@ -486,10 +505,11 @@ export default function OrderDetailsPage() {
                     Transfer ₦{order.grandTotal.toLocaleString()} — your order is confirmed automatically once it's received.
                   </p>
                   <button
-                    onClick={load}
-                    className="mt-3 flex h-10 w-full items-center justify-center rounded-full border border-gray-200 text-xs font-semibold text-gray-700 transition hover:bg-gray-50"
+                    onClick={handleCheckPayment}
+                    disabled={checkingPayment}
+                    className="mt-3 flex h-10 w-full items-center justify-center rounded-full border border-gray-200 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
                   >
-                    I&apos;ve paid — check status
+                    {checkingPayment ? "Checking..." : "I've paid — check status"}
                   </button>
                 </div>
               )}

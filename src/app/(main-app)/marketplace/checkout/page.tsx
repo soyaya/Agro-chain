@@ -127,7 +127,17 @@ export default function CheckoutPage() {
     };
   }, [pendingPayment, polling, router]);
 
-  const handleCheckAgain = () => {
+  const handleCheckAgain = async () => {
+    if (pendingPayment) {
+      // Actively retries matching against the settlement account's
+      // unclaimed inbound payments — not just re-reading the (still
+      // pending) order row, which is all the background poll above does.
+      try {
+        await buyerService.checkOrderPayment(pendingPayment.orderId);
+      } catch {
+        // Fall through to resuming the poll regardless.
+      }
+    }
     setPollTimedOut(false);
     setPolling(true);
     pollStartedAt.current = Date.now();

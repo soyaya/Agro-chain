@@ -190,8 +190,13 @@ export const SelectInput = forwardRef<HTMLDivElement, SelectInputProps>(
     const selectedOption = options.find((opt) => opt.value === value);
     const display = selectedOption?.label || "Select an option";
 
+    // Whitespace-insensitive substring match — otherwise typing "palm pay"
+    // (a natural way to type it) never matches a label like "Palmpay" (no
+    // space), since a plain includes() treats that space as a literal
+    // character the label doesn't have.
+    const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, "");
     const visibleOptions = searchable && query.trim()
-      ? options.filter((opt) => opt.label.toLowerCase().includes(query.trim().toLowerCase()))
+      ? options.filter((opt) => normalize(opt.label).includes(normalize(query)))
       : options;
 
     useEffect(() => {

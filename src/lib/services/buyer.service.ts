@@ -197,6 +197,15 @@ export const buyerService = {
     });
   },
 
+  /** "I've paid — check status": re-attempts matching against the settlement
+   * account's unclaimed inbound payments, not just a stale re-read. */
+  checkOrderPayment(orderId: string) {
+    return apiFetch<{ status: string; data: { paymentStatus: string } }>(
+      `/buyers/orders/${orderId}/check-payment`,
+      { method: "POST" },
+    );
+  },
+
   /** Pay an order's balance via wallet debit (AutoRamp) — the only payment path this app uses. */
   payOrderWithWallet(orderId: string) {
     return apiFetch<{
@@ -271,6 +280,14 @@ export const buyerService = {
   /** Cancel a pending demand. */
   cancelDemand(demandId: string) {
     return apiFetch(`/buyers/demands/${demandId}`, { method: "DELETE" });
+  },
+
+  /** See checkOrderPayment above — same retry, for demands. */
+  checkDemandPayment(demandId: string) {
+    return apiFetch<{ status: string; data: { paymentStatus: string } }>(
+      `/buyers/demands/${demandId}/check-payment`,
+      { method: "POST" },
+    );
   },
 
   /** Get the tracking history for a demand. */

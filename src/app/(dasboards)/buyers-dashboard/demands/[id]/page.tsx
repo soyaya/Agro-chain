@@ -38,6 +38,7 @@ export default function DemandDetailPage() {
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [checkingPayment, setCheckingPayment] = useState(false);
 
   const load = async () => {
     if (!demandId) return;
@@ -62,6 +63,24 @@ export default function DemandDetailPage() {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demandId]);
+
+  const handleCheckPayment = async () => {
+    if (!demandId) return;
+    setCheckingPayment(true);
+    try {
+      const res = await buyerService.checkDemandPayment(demandId);
+      if (res.data.paymentStatus === "paid") {
+        toast.success("Payment confirmed!");
+      } else {
+        toast.info("Still waiting for the transfer to arrive — try again in a moment.");
+      }
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't check payment status");
+    } finally {
+      setCheckingPayment(false);
+    }
+  };
 
   const handleConfirmReceipt = async () => {
     if (!demandId) return;
@@ -343,10 +362,11 @@ export default function DemandDetailPage() {
                     Transfer ₦{demand.grandTotal.toLocaleString()} — your demand goes live automatically once it's confirmed.
                   </p>
                   <button
-                    onClick={load}
-                    className="mt-3 flex h-10 w-full items-center justify-center rounded-full border border-(--border-gray) text-xs font-semibold text-(--text-colour) transition hover:bg-(--gray-bg)"
+                    onClick={handleCheckPayment}
+                    disabled={checkingPayment}
+                    className="mt-3 flex h-10 w-full items-center justify-center rounded-full border border-(--border-gray) text-xs font-semibold text-(--text-colour) transition hover:bg-(--gray-bg) disabled:opacity-50"
                   >
-                    I&apos;ve paid — check status
+                    {checkingPayment ? "Checking..." : "I've paid — check status"}
                   </button>
                 </div>
               )}
